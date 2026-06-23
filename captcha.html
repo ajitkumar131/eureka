@@ -1,0 +1,300 @@
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font-sans);background:transparent}
+#app{padding:1rem 0}
+h1{font-size:22px;font-weight:500;color:var(--color-text-primary);letter-spacing:-0.5px;margin-bottom:2px}
+.subtitle{font-size:13px;color:var(--color-text-secondary);margin-bottom:1rem}
+.legend{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.leg{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--color-text-secondary)}
+.leg-dot{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+#pt-grid{display:grid;grid-template-columns:repeat(18,1fr);gap:2px;margin-bottom:1.25rem}
+.cell{border:0.5px solid var(--color-border-tertiary);border-radius:4px;padding:2px 1px;cursor:pointer;text-align:center;transition:transform 0.1s,border-color 0.15s;min-width:0}
+.cell:hover{border-color:var(--color-border-primary);transform:scale(1.08);z-index:2;position:relative}
+.cell.selected{border-color:#5F5E5A;border-width:1.5px}
+.cell-num{font-size:7px;color:var(--color-text-tertiary);line-height:1.2}
+.cell-sym{font-size:11px;font-weight:500;color:var(--color-text-primary);line-height:1.2}
+.cell-mass{font-size:7px;color:var(--color-text-secondary);line-height:1.2}
+.gap-cell{border:none;background:transparent;cursor:default}
+.gap-cell:hover{transform:none;border:none}
+#panel{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+#detail-card{border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-lg);padding:1.25rem;background:var(--color-background-primary)}
+.el-symbol{font-size:56px;font-weight:500;color:var(--color-text-primary);line-height:1;margin-bottom:4px}
+.el-name{font-size:18px;font-weight:500;color:var(--color-text-primary);margin-bottom:8px}
+.el-badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:var(--border-radius-md);margin-bottom:12px}
+.el-props{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.prop{background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:8px 10px}
+.prop-label{font-size:11px;color:var(--color-text-secondary);margin-bottom:2px}
+.prop-val{font-size:14px;font-weight:500;color:var(--color-text-primary)}
+#ec{grid-column:1/-1;background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:8px 10px;font-family:var(--font-mono);font-size:12px;color:var(--color-text-primary);word-break:break-all}
+#calc-card{border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-lg);padding:1.25rem;background:var(--color-background-primary)}
+.calc-title{font-size:15px;font-weight:500;color:var(--color-text-primary);margin-bottom:12px}
+.mol-label{font-size:13px;color:var(--color-text-secondary);margin-bottom:6px}
+#moles-input{width:100%;margin-bottom:14px}
+.result-row{display:flex;justify-content:space-between;align-items:baseline;padding:8px 0;border-bottom:0.5px solid var(--color-border-tertiary)}
+.result-row:last-child{border-bottom:none}
+.res-label{font-size:12px;color:var(--color-text-secondary)}
+.res-val{font-size:14px;font-weight:500;color:var(--color-text-primary);text-align:right;max-width:55%}
+#placeholder{color:var(--color-text-tertiary);font-size:13px;padding:2rem 0;text-align:center}
+@media(max-width:600px){#panel{grid-template-columns:1fr}}
+</style>
+<div id="app">
+  <h2 class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)">CoolElement — periodic table chemistry teaching tool with mole calculator</h2>
+  <h1>CoolElement</h1>
+  <p class="subtitle">Interactive periodic table &amp; mole calculator</p>
+  <div class="legend" id="legend"></div>
+  <div id="pt-grid"></div>
+  <div id="panel">
+    <div id="detail-card"><div id="placeholder"><i class="ti ti-atom" style="font-size:32px;display:block;margin-bottom:8px;color:var(--color-text-tertiary)" aria-hidden="true"></i>Select an element</div></div>
+    <div id="calc-card">
+      <p class="calc-title">Mole calculator</p>
+      <p class="mol-label">Number of moles</p>
+      <input type="number" id="moles-input" placeholder="e.g. 2.5" min="0" step="any">
+      <div id="results"><p style="font-size:13px;color:var(--color-text-tertiary)">Select an element first</p></div>
+    </div>
+  </div>
+</div>
+<script>
+const CATS={
+  "alkali metal":{color:"#FAC775",text:"#633806"},
+  "alkaline earth metal":{color:"#C0DD97",text:"#27500A"},
+  "transition metal":{color:"#B5D4F4",text:"#0C447C"},
+  "post-transition metal":{color:"#9FE1CB",text:"#085041"},
+  "metalloid":{color:"#FAC775",text:"#633806"},
+  "nonmetal":{color:"#EEEDFE",text:"#3C3489"},
+  "halogen":{color:"#F4C0D1",text:"#72243E"},
+  "noble gas":{color:"#D3D1C7",text:"#444441"},
+  "lanthanide":{color:"#F5C4B3",text:"#712B13"},
+  "actinide":{color:"#F0997B",text:"#993C1D"}
+};
+
+const EL=[
+{n:1,sym:"H",name:"Hydrogen",mass:1.008,state:"gas",cat:"nonmetal",row:1,col:1,ec:"1s¹"},
+{n:2,sym:"He",name:"Helium",mass:4.003,state:"gas",cat:"noble gas",row:1,col:18,ec:"1s²"},
+{n:3,sym:"Li",name:"Lithium",mass:6.941,state:"solid",cat:"alkali metal",row:2,col:1,ec:"[He] 2s¹"},
+{n:4,sym:"Be",name:"Beryllium",mass:9.012,state:"solid",cat:"alkaline earth metal",row:2,col:2,ec:"[He] 2s²"},
+{n:5,sym:"B",name:"Boron",mass:10.811,state:"solid",cat:"metalloid",row:2,col:13,ec:"[He] 2s² 2p¹"},
+{n:6,sym:"C",name:"Carbon",mass:12.011,state:"solid",cat:"nonmetal",row:2,col:14,ec:"[He] 2s² 2p²"},
+{n:7,sym:"N",name:"Nitrogen",mass:14.007,state:"gas",cat:"nonmetal",row:2,col:15,ec:"[He] 2s² 2p³"},
+{n:8,sym:"O",name:"Oxygen",mass:15.999,state:"gas",cat:"nonmetal",row:2,col:16,ec:"[He] 2s² 2p⁴"},
+{n:9,sym:"F",name:"Fluorine",mass:18.998,state:"gas",cat:"halogen",row:2,col:17,ec:"[He] 2s² 2p⁵"},
+{n:10,sym:"Ne",name:"Neon",mass:20.180,state:"gas",cat:"noble gas",row:2,col:18,ec:"[He] 2s² 2p⁶"},
+{n:11,sym:"Na",name:"Sodium",mass:22.990,state:"solid",cat:"alkali metal",row:3,col:1,ec:"[Ne] 3s¹"},
+{n:12,sym:"Mg",name:"Magnesium",mass:24.305,state:"solid",cat:"alkaline earth metal",row:3,col:2,ec:"[Ne] 3s²"},
+{n:13,sym:"Al",name:"Aluminum",mass:26.982,state:"solid",cat:"post-transition metal",row:3,col:13,ec:"[Ne] 3s² 3p¹"},
+{n:14,sym:"Si",name:"Silicon",mass:28.086,state:"solid",cat:"metalloid",row:3,col:14,ec:"[Ne] 3s² 3p²"},
+{n:15,sym:"P",name:"Phosphorus",mass:30.974,state:"solid",cat:"nonmetal",row:3,col:15,ec:"[Ne] 3s² 3p³"},
+{n:16,sym:"S",name:"Sulfur",mass:32.065,state:"solid",cat:"nonmetal",row:3,col:16,ec:"[Ne] 3s² 3p⁴"},
+{n:17,sym:"Cl",name:"Chlorine",mass:35.453,state:"gas",cat:"halogen",row:3,col:17,ec:"[Ne] 3s² 3p⁵"},
+{n:18,sym:"Ar",name:"Argon",mass:39.948,state:"gas",cat:"noble gas",row:3,col:18,ec:"[Ne] 3s² 3p⁶"},
+{n:19,sym:"K",name:"Potassium",mass:39.098,state:"solid",cat:"alkali metal",row:4,col:1,ec:"[Ar] 4s¹"},
+{n:20,sym:"Ca",name:"Calcium",mass:40.078,state:"solid",cat:"alkaline earth metal",row:4,col:2,ec:"[Ar] 4s²"},
+{n:21,sym:"Sc",name:"Scandium",mass:44.956,state:"solid",cat:"transition metal",row:4,col:3,ec:"[Ar] 3d¹ 4s²"},
+{n:22,sym:"Ti",name:"Titanium",mass:47.867,state:"solid",cat:"transition metal",row:4,col:4,ec:"[Ar] 3d² 4s²"},
+{n:23,sym:"V",name:"Vanadium",mass:50.942,state:"solid",cat:"transition metal",row:4,col:5,ec:"[Ar] 3d³ 4s²"},
+{n:24,sym:"Cr",name:"Chromium",mass:51.996,state:"solid",cat:"transition metal",row:4,col:6,ec:"[Ar] 3d⁵ 4s¹"},
+{n:25,sym:"Mn",name:"Manganese",mass:54.938,state:"solid",cat:"transition metal",row:4,col:7,ec:"[Ar] 3d⁵ 4s²"},
+{n:26,sym:"Fe",name:"Iron",mass:55.845,state:"solid",cat:"transition metal",row:4,col:8,ec:"[Ar] 3d⁶ 4s²"},
+{n:27,sym:"Co",name:"Cobalt",mass:58.933,state:"solid",cat:"transition metal",row:4,col:9,ec:"[Ar] 3d⁷ 4s²"},
+{n:28,sym:"Ni",name:"Nickel",mass:58.693,state:"solid",cat:"transition metal",row:4,col:10,ec:"[Ar] 3d⁸ 4s²"},
+{n:29,sym:"Cu",name:"Copper",mass:63.546,state:"solid",cat:"transition metal",row:4,col:11,ec:"[Ar] 3d¹⁰ 4s¹"},
+{n:30,sym:"Zn",name:"Zinc",mass:65.38,state:"solid",cat:"transition metal",row:4,col:12,ec:"[Ar] 3d¹⁰ 4s²"},
+{n:31,sym:"Ga",name:"Gallium",mass:69.723,state:"solid",cat:"post-transition metal",row:4,col:13,ec:"[Ar] 3d¹⁰ 4s² 4p¹"},
+{n:32,sym:"Ge",name:"Germanium",mass:72.630,state:"solid",cat:"metalloid",row:4,col:14,ec:"[Ar] 3d¹⁰ 4s² 4p²"},
+{n:33,sym:"As",name:"Arsenic",mass:74.922,state:"solid",cat:"metalloid",row:4,col:15,ec:"[Ar] 3d¹⁰ 4s² 4p³"},
+{n:34,sym:"Se",name:"Selenium",mass:78.971,state:"solid",cat:"nonmetal",row:4,col:16,ec:"[Ar] 3d¹⁰ 4s² 4p⁴"},
+{n:35,sym:"Br",name:"Bromine",mass:79.904,state:"liquid",cat:"halogen",row:4,col:17,ec:"[Ar] 3d¹⁰ 4s² 4p⁵"},
+{n:36,sym:"Kr",name:"Krypton",mass:83.798,state:"gas",cat:"noble gas",row:4,col:18,ec:"[Ar] 3d¹⁰ 4s² 4p⁶"},
+{n:37,sym:"Rb",name:"Rubidium",mass:85.468,state:"solid",cat:"alkali metal",row:5,col:1,ec:"[Kr] 5s¹"},
+{n:38,sym:"Sr",name:"Strontium",mass:87.62,state:"solid",cat:"alkaline earth metal",row:5,col:2,ec:"[Kr] 5s²"},
+{n:39,sym:"Y",name:"Yttrium",mass:88.906,state:"solid",cat:"transition metal",row:5,col:3,ec:"[Kr] 4d¹ 5s²"},
+{n:40,sym:"Zr",name:"Zirconium",mass:91.224,state:"solid",cat:"transition metal",row:5,col:4,ec:"[Kr] 4d² 5s²"},
+{n:41,sym:"Nb",name:"Niobium",mass:92.906,state:"solid",cat:"transition metal",row:5,col:5,ec:"[Kr] 4d⁴ 5s¹"},
+{n:42,sym:"Mo",name:"Molybdenum",mass:95.96,state:"solid",cat:"transition metal",row:5,col:6,ec:"[Kr] 4d⁵ 5s¹"},
+{n:43,sym:"Tc",name:"Technetium",mass:98,state:"solid",cat:"transition metal",row:5,col:7,ec:"[Kr] 4d⁵ 5s²"},
+{n:44,sym:"Ru",name:"Ruthenium",mass:101.07,state:"solid",cat:"transition metal",row:5,col:8,ec:"[Kr] 4d⁷ 5s¹"},
+{n:45,sym:"Rh",name:"Rhodium",mass:102.906,state:"solid",cat:"transition metal",row:5,col:9,ec:"[Kr] 4d⁸ 5s¹"},
+{n:46,sym:"Pd",name:"Palladium",mass:106.42,state:"solid",cat:"transition metal",row:5,col:10,ec:"[Kr] 4d¹⁰"},
+{n:47,sym:"Ag",name:"Silver",mass:107.868,state:"solid",cat:"transition metal",row:5,col:11,ec:"[Kr] 4d¹⁰ 5s¹"},
+{n:48,sym:"Cd",name:"Cadmium",mass:112.411,state:"solid",cat:"transition metal",row:5,col:12,ec:"[Kr] 4d¹⁰ 5s²"},
+{n:49,sym:"In",name:"Indium",mass:114.818,state:"solid",cat:"post-transition metal",row:5,col:13,ec:"[Kr] 4d¹⁰ 5s² 5p¹"},
+{n:50,sym:"Sn",name:"Tin",mass:118.710,state:"solid",cat:"post-transition metal",row:5,col:14,ec:"[Kr] 4d¹⁰ 5s² 5p²"},
+{n:51,sym:"Sb",name:"Antimony",mass:121.760,state:"solid",cat:"metalloid",row:5,col:15,ec:"[Kr] 4d¹⁰ 5s² 5p³"},
+{n:52,sym:"Te",name:"Tellurium",mass:127.60,state:"solid",cat:"metalloid",row:5,col:16,ec:"[Kr] 4d¹⁰ 5s² 5p⁴"},
+{n:53,sym:"I",name:"Iodine",mass:126.904,state:"solid",cat:"halogen",row:5,col:17,ec:"[Kr] 4d¹⁰ 5s² 5p⁵"},
+{n:54,sym:"Xe",name:"Xenon",mass:131.293,state:"gas",cat:"noble gas",row:5,col:18,ec:"[Kr] 4d¹⁰ 5s² 5p⁶"},
+{n:55,sym:"Cs",name:"Cesium",mass:132.905,state:"solid",cat:"alkali metal",row:6,col:1,ec:"[Xe] 6s¹"},
+{n:56,sym:"Ba",name:"Barium",mass:137.327,state:"solid",cat:"alkaline earth metal",row:6,col:2,ec:"[Xe] 6s²"},
+{n:57,sym:"La",name:"Lanthanum",mass:138.905,state:"solid",cat:"lanthanide",row:9,col:3,ec:"[Xe] 5d¹ 6s²"},
+{n:58,sym:"Ce",name:"Cerium",mass:140.116,state:"solid",cat:"lanthanide",row:9,col:4,ec:"[Xe] 4f¹ 5d¹ 6s²"},
+{n:59,sym:"Pr",name:"Praseodymium",mass:140.908,state:"solid",cat:"lanthanide",row:9,col:5,ec:"[Xe] 4f³ 6s²"},
+{n:60,sym:"Nd",name:"Neodymium",mass:144.242,state:"solid",cat:"lanthanide",row:9,col:6,ec:"[Xe] 4f⁴ 6s²"},
+{n:61,sym:"Pm",name:"Promethium",mass:145,state:"solid",cat:"lanthanide",row:9,col:7,ec:"[Xe] 4f⁵ 6s²"},
+{n:62,sym:"Sm",name:"Samarium",mass:150.36,state:"solid",cat:"lanthanide",row:9,col:8,ec:"[Xe] 4f⁶ 6s²"},
+{n:63,sym:"Eu",name:"Europium",mass:151.964,state:"solid",cat:"lanthanide",row:9,col:9,ec:"[Xe] 4f⁷ 6s²"},
+{n:64,sym:"Gd",name:"Gadolinium",mass:157.25,state:"solid",cat:"lanthanide",row:9,col:10,ec:"[Xe] 4f⁷ 5d¹ 6s²"},
+{n:65,sym:"Tb",name:"Terbium",mass:158.925,state:"solid",cat:"lanthanide",row:9,col:11,ec:"[Xe] 4f⁹ 6s²"},
+{n:66,sym:"Dy",name:"Dysprosium",mass:162.500,state:"solid",cat:"lanthanide",row:9,col:12,ec:"[Xe] 4f¹⁰ 6s²"},
+{n:67,sym:"Ho",name:"Holmium",mass:164.930,state:"solid",cat:"lanthanide",row:9,col:13,ec:"[Xe] 4f¹¹ 6s²"},
+{n:68,sym:"Er",name:"Erbium",mass:167.259,state:"solid",cat:"lanthanide",row:9,col:14,ec:"[Xe] 4f¹² 6s²"},
+{n:69,sym:"Tm",name:"Thulium",mass:168.934,state:"solid",cat:"lanthanide",row:9,col:15,ec:"[Xe] 4f¹³ 6s²"},
+{n:70,sym:"Yb",name:"Ytterbium",mass:173.045,state:"solid",cat:"lanthanide",row:9,col:16,ec:"[Xe] 4f¹⁴ 6s²"},
+{n:71,sym:"Lu",name:"Lutetium",mass:174.967,state:"solid",cat:"lanthanide",row:9,col:17,ec:"[Xe] 4f¹⁴ 5d¹ 6s²"},
+{n:72,sym:"Hf",name:"Hafnium",mass:178.49,state:"solid",cat:"transition metal",row:6,col:4,ec:"[Xe] 4f¹⁴ 5d² 6s²"},
+{n:73,sym:"Ta",name:"Tantalum",mass:180.948,state:"solid",cat:"transition metal",row:6,col:5,ec:"[Xe] 4f¹⁴ 5d³ 6s²"},
+{n:74,sym:"W",name:"Tungsten",mass:183.84,state:"solid",cat:"transition metal",row:6,col:6,ec:"[Xe] 4f¹⁴ 5d⁴ 6s²"},
+{n:75,sym:"Re",name:"Rhenium",mass:186.207,state:"solid",cat:"transition metal",row:6,col:7,ec:"[Xe] 4f¹⁴ 5d⁵ 6s²"},
+{n:76,sym:"Os",name:"Osmium",mass:190.23,state:"solid",cat:"transition metal",row:6,col:8,ec:"[Xe] 4f¹⁴ 5d⁶ 6s²"},
+{n:77,sym:"Ir",name:"Iridium",mass:192.217,state:"solid",cat:"transition metal",row:6,col:9,ec:"[Xe] 4f¹⁴ 5d⁷ 6s²"},
+{n:78,sym:"Pt",name:"Platinum",mass:195.084,state:"solid",cat:"transition metal",row:6,col:10,ec:"[Xe] 4f¹⁴ 5d⁹ 6s¹"},
+{n:79,sym:"Au",name:"Gold",mass:196.967,state:"solid",cat:"transition metal",row:6,col:11,ec:"[Xe] 4f¹⁴ 5d¹⁰ 6s¹"},
+{n:80,sym:"Hg",name:"Mercury",mass:200.592,state:"liquid",cat:"transition metal",row:6,col:12,ec:"[Xe] 4f¹⁴ 5d¹⁰ 6s²"},
+{n:81,sym:"Tl",name:"Thallium",mass:204.383,state:"solid",cat:"post-transition metal",row:6,col:13,ec:"[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p¹"},
+{n:82,sym:"Pb",name:"Lead",mass:207.2,state:"solid",cat:"post-transition metal",row:6,col:14,ec:"[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p²"},
+{n:83,sym:"Bi",name:"Bismuth",mass:208.980,state:"solid",cat:"post-transition metal",row:6,col:15,ec:"[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p³"},
+{n:84,sym:"Po",name:"Polonium",mass:209,state:"solid",cat:"post-transition metal",row:6,col:16,ec:"[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p⁴"},
+{n:85,sym:"At",name:"Astatine",mass:210,state:"solid",cat:"halogen",row:6,col:17,ec:"[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p⁵"},
+{n:86,sym:"Rn",name:"Radon",mass:222,state:"gas",cat:"noble gas",row:6,col:18,ec:"[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p⁶"},
+{n:87,sym:"Fr",name:"Francium",mass:223,state:"solid",cat:"alkali metal",row:7,col:1,ec:"[Rn] 7s¹"},
+{n:88,sym:"Ra",name:"Radium",mass:226,state:"solid",cat:"alkaline earth metal",row:7,col:2,ec:"[Rn] 7s²"},
+{n:89,sym:"Ac",name:"Actinium",mass:227,state:"solid",cat:"actinide",row:10,col:3,ec:"[Rn] 6d¹ 7s²"},
+{n:90,sym:"Th",name:"Thorium",mass:232.038,state:"solid",cat:"actinide",row:10,col:4,ec:"[Rn] 6d² 7s²"},
+{n:91,sym:"Pa",name:"Protactinium",mass:231.036,state:"solid",cat:"actinide",row:10,col:5,ec:"[Rn] 5f² 6d¹ 7s²"},
+{n:92,sym:"U",name:"Uranium",mass:238.029,state:"solid",cat:"actinide",row:10,col:6,ec:"[Rn] 5f³ 6d¹ 7s²"},
+{n:93,sym:"Np",name:"Neptunium",mass:237,state:"solid",cat:"actinide",row:10,col:7,ec:"[Rn] 5f⁴ 6d¹ 7s²"},
+{n:94,sym:"Pu",name:"Plutonium",mass:244,state:"solid",cat:"actinide",row:10,col:8,ec:"[Rn] 5f⁶ 7s²"},
+{n:95,sym:"Am",name:"Americium",mass:243,state:"solid",cat:"actinide",row:10,col:9,ec:"[Rn] 5f⁷ 7s²"},
+{n:96,sym:"Cm",name:"Curium",mass:247,state:"solid",cat:"actinide",row:10,col:10,ec:"[Rn] 5f⁷ 6d¹ 7s²"},
+{n:97,sym:"Bk",name:"Berkelium",mass:247,state:"solid",cat:"actinide",row:10,col:11,ec:"[Rn] 5f⁹ 7s²"},
+{n:98,sym:"Cf",name:"Californium",mass:251,state:"solid",cat:"actinide",row:10,col:12,ec:"[Rn] 5f¹⁰ 7s²"},
+{n:99,sym:"Es",name:"Einsteinium",mass:252,state:"solid",cat:"actinide",row:10,col:13,ec:"[Rn] 5f¹¹ 7s²"},
+{n:100,sym:"Fm",name:"Fermium",mass:257,state:"solid",cat:"actinide",row:10,col:14,ec:"[Rn] 5f¹² 7s²"},
+{n:101,sym:"Md",name:"Mendelevium",mass:258,state:"solid",cat:"actinide",row:10,col:15,ec:"[Rn] 5f¹³ 7s²"},
+{n:102,sym:"No",name:"Nobelium",mass:259,state:"solid",cat:"actinide",row:10,col:16,ec:"[Rn] 5f¹⁴ 7s²"},
+{n:103,sym:"Lr",name:"Lawrencium",mass:262,state:"solid",cat:"actinide",row:10,col:17,ec:"[Rn] 5f¹⁴ 7s² 7p¹"},
+{n:104,sym:"Rf",name:"Rutherfordium",mass:267,state:"solid",cat:"transition metal",row:7,col:4,ec:"[Rn] 5f¹⁴ 6d² 7s²"},
+{n:105,sym:"Db",name:"Dubnium",mass:268,state:"solid",cat:"transition metal",row:7,col:5,ec:"[Rn] 5f¹⁴ 6d³ 7s²"},
+{n:106,sym:"Sg",name:"Seaborgium",mass:271,state:"solid",cat:"transition metal",row:7,col:6,ec:"[Rn] 5f¹⁴ 6d⁴ 7s²"},
+{n:107,sym:"Bh",name:"Bohrium",mass:270,state:"solid",cat:"transition metal",row:7,col:7,ec:"[Rn] 5f¹⁴ 6d⁵ 7s²"},
+{n:108,sym:"Hs",name:"Hassium",mass:277,state:"solid",cat:"transition metal",row:7,col:8,ec:"[Rn] 5f¹⁴ 6d⁶ 7s²"},
+{n:109,sym:"Mt",name:"Meitnerium",mass:276,state:"solid",cat:"transition metal",row:7,col:9,ec:"[Rn] 5f¹⁴ 6d⁷ 7s²"},
+{n:110,sym:"Ds",name:"Darmstadtium",mass:281,state:"solid",cat:"transition metal",row:7,col:10,ec:"[Rn] 5f¹⁴ 6d⁸ 7s²"},
+{n:111,sym:"Rg",name:"Roentgenium",mass:280,state:"solid",cat:"transition metal",row:7,col:11,ec:"[Rn] 5f¹⁴ 6d⁹ 7s²"},
+{n:112,sym:"Cn",name:"Copernicium",mass:285,state:"solid",cat:"transition metal",row:7,col:12,ec:"[Rn] 5f¹⁴ 6d¹⁰ 7s²"},
+{n:113,sym:"Nh",name:"Nihonium",mass:284,state:"solid",cat:"post-transition metal",row:7,col:13,ec:"[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p¹"},
+{n:114,sym:"Fl",name:"Flerovium",mass:289,state:"solid",cat:"post-transition metal",row:7,col:14,ec:"[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p²"},
+{n:115,sym:"Mc",name:"Moscovium",mass:288,state:"solid",cat:"post-transition metal",row:7,col:15,ec:"[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p³"},
+{n:116,sym:"Lv",name:"Livermorium",mass:293,state:"solid",cat:"post-transition metal",row:7,col:16,ec:"[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p⁴"},
+{n:117,sym:"Ts",name:"Tennessine",mass:294,state:"solid",cat:"halogen",row:7,col:17,ec:"[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p⁵"},
+{n:118,sym:"Og",name:"Oganesson",mass:294,state:"gas",cat:"noble gas",row:7,col:18,ec:"[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p⁶"},
+{n:57,sym:"La*",name:"",mass:0,state:"",cat:"lanthanide",row:6,col:3,ec:"",placeholder:true,ref:57},
+{n:89,sym:"Ac*",name:"",mass:0,state:"",cat:"actinide",row:7,col:3,ec:"",placeholder:true,ref:89}
+];
+
+let selected=null;
+
+function buildLegend(){
+  const lg=document.getElementById("legend");
+  Object.entries(CATS).forEach(([cat,c])=>{
+    const d=document.createElement("div");
+    d.className="leg";
+    d.innerHTML=`<span class="leg-dot" style="background:${c.color}"></span><span>${cat}</span>`;
+    lg.appendChild(d);
+  });
+}
+
+function buildGrid(){
+  const grid=document.getElementById("pt-grid");
+  const map={};
+  EL.forEach(e=>{if(!e.placeholder)map[`${e.row}_${e.col}`]=e;});
+  const placeholders=EL.filter(e=>e.placeholder);
+  placeholders.forEach(p=>map[`${p.row}_${p.col}`]=p);
+
+  for(let r=1;r<=10;r++){
+    if(r===8){
+      for(let c=1;c<=18;c++){
+        const g=document.createElement("div");
+        g.style.height="6px";
+        grid.appendChild(g);
+      }
+      continue;
+    }
+    for(let c=1;c<=18;c++){
+      const key=`${r}_${c}`;
+      const el=map[key];
+      const div=document.createElement("div");
+      if(!el){
+        div.className="cell gap-cell";
+      } else if(el.placeholder){
+        div.className="cell";
+        const cv=CATS[el.cat];
+        div.style.background=cv.color;
+        div.style.cursor="default";
+        div.innerHTML=`<div class="cell-sym" style="font-size:8px;color:${cv.text}">${el.sym}</div>`;
+      } else {
+        div.className="cell";
+        const cv=CATS[el.cat];
+        div.style.background=cv.color+"55";
+        div.dataset.n=el.n;
+        div.innerHTML=`<div class="cell-num" style="color:${cv.text}aa">${el.n}</div><div class="cell-sym" style="color:${cv.text}">${el.sym}</div><div class="cell-mass" style="color:${cv.text}cc">${el.mass<=300&&Number.isInteger(el.mass)?'('+el.mass+')':el.mass.toFixed(1)}</div>`;
+        div.addEventListener("click",()=>selectEl(el,div));
+      }
+      grid.appendChild(div);
+    }
+  }
+}
+
+function selectEl(el,div){
+  document.querySelectorAll(".cell.selected").forEach(c=>c.classList.remove("selected"));
+  if(div)div.classList.add("selected");
+  selected=el;
+  renderDetail(el);
+  calcMoles();
+}
+
+function renderDetail(el){
+  const cv=CATS[el.cat];
+  const stateIcon=el.state==="gas"?"ti-wind":el.state==="liquid"?"ti-droplet":"ti-cube";
+  document.getElementById("detail-card").innerHTML=`
+    <div class="el-symbol">${el.sym}</div>
+    <div class="el-name">${el.name}</div>
+    <span class="el-badge" style="background:${cv.color};color:${cv.text}">${el.cat}</span>
+    <div class="el-props">
+      <div class="prop"><div class="prop-label">Atomic number</div><div class="prop-val">${el.n}</div></div>
+      <div class="prop"><div class="prop-label">Molar mass</div><div class="prop-val">${el.mass} g/mol</div></div>
+      <div class="prop"><div class="prop-label">State at STP</div><div class="prop-val"><i class="ti ${stateIcon}" aria-hidden="true"></i> ${el.state}</div></div>
+      <div class="prop"><div class="prop-label">Period / Group</div><div class="prop-val">${getPeriod(el)} / ${getGroup(el)}</div></div>
+      <div id="ec" class="prop"><div class="prop-label">Electron config</div><div class="prop-val" style="font-family:var(--font-mono);font-size:12px">${el.ec}</div></div>
+    </div>`;
+}
+
+function getPeriod(el){return el.row<=7?el.row:el.row===9?"6 (lanthanide)":"7 (actinide)";}
+function getGroup(el){return el.col||"–";}
+
+function fmtSci(n){
+  if(n===0)return"0";
+  const e=Math.floor(Math.log10(Math.abs(n)));
+  const m=(n/Math.pow(10,e)).toFixed(3);
+  return`${m} × 10<sup>${e}</sup>`;
+}
+
+function calcMoles(){
+  if(!selected){return;}
+  const v=parseFloat(document.getElementById("moles-input").value);
+  const res=document.getElementById("results");
+  if(isNaN(v)||v<0){res.innerHTML=`<p style="font-size:13px;color:var(--color-text-tertiary)">Enter a number of moles above</p>`;return;}
+  const mass=(v*selected.mass).toFixed(4);
+  const atoms=v*6.022e23;
+  const isGas=selected.state==="gas";
+  const vol=isGas?(v*22.4).toFixed(4):null;
+  res.innerHTML=`
+    <div class="result-row"><span class="res-label"><i class="ti ti-weight" aria-hidden="true"></i> Mass</span><span class="res-val">${parseFloat(mass).toLocaleString(undefined,{maximumFractionDigits:4})} g</span></div>
+    <div class="result-row"><span class="res-label"><i class="ti ti-atom" aria-hidden="true"></i> Atoms / molecules</span><span class="res-val">${fmtSci(atoms)}</span></div>
+    ${isGas?`<div class="result-row"><span class="res-label"><i class="ti ti-wind" aria-hidden="true"></i> Volume at STP</span><span class="res-val">${parseFloat(vol).toLocaleString(undefined,{maximumFractionDigits:4})} L</span></div>`:''}
+  `;
+}
+
+buildLegend();
+buildGrid();
+document.getElementById("moles-input").addEventListener("input",calcMoles);
+</script>
